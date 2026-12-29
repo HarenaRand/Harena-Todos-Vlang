@@ -1,0 +1,37 @@
+/Todo Harena SQL.md
+/images/UI.jpeg
+/RAPPORT_DEVELOPPEMENT.md
+note.md
+
+# Local data and SQLite sidecars
+/data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/secrets/
+
+# Build and editor output
+/bin/
+/todos/*_test
+/examples/core_demo
+/.local/
+*.exe
+*.o
+*.so
+*.dylib
+*.log
+.DS_Store
+.idea/
+.vscode/
