@@ -6,6 +6,8 @@ The current Linux build uses X11, or XWayland in a Wayland session.
 The desktop follows the supplied dark three-panel reference: navigation,
 grouped task list and live analytics or task details.
 
+![Harena Todos Linux desktop interface](app.png)
+
 ## Build and run on Linux
 
 Validated with V commit `45fd274825a34aa43cedcb1d77b19f5fceb94ab9` (0.5.3 development)
