@@ -1,6 +1,7 @@
 module main
 
-import todos
+import src.storage
+import src.domain
 
 fn main() {
 	demo() or {
@@ -10,10 +11,10 @@ fn main() {
 }
 
 fn demo() ! {
-	mut store := todos.open(':memory:')!
+	mut store := storage.open(':memory:')!
 	defer { store.close() or {} }
 	project := store.create_project('Harena', 'Core development')!
-	task := store.create_task(title: 'Build the core', project_id: project.id, priority: .high)!
+	task := store.create_task(title: 'Build the core', project_id: project.id, priority: .p2)!
 	store.add_tag(task.id, 'development')!
 	store.update_task(task.id,
 		title:      task.title
@@ -21,7 +22,7 @@ fn demo() ! {
 		status:     .done
 		priority:   task.priority
 	)!
-	for completed in store.tasks(status: todos.Status.done)! {
+	for completed in store.tasks(status: domain.Status.done)! {
 		println('${completed.id}: ${completed.title} [${completed.status}]')
 	}
 }

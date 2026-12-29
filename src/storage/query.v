@@ -1,12 +1,47 @@
-module todos
+module storage
 
-pub fn (s &Store) tasks(filter TaskFilter) ![]Task {
+import src.domain
+import time
+
+pub fn (s &Store) tasks(filter domain.TaskFilter) ![]domain.Task {
 	s.ensure_open()!
 	if filter.limit < 1 || filter.limit > 1000 || filter.offset < 0 || filter.overdue_at < 0 {
 		return error('limit must be 1..1000; offset and overdue_at must be nonnegative')
 	}
 	mut clauses := ['1 = 1']
 	mut params := []string{}
+	if filter.view == .archive {
+		clauses << 'archived_at > 0'
+	} else if !filter.include_archived {
+		clauses << 'archived_at = 0'
+	}
+	if id := filter.category_id {
+		if id < 0 { return error('category ID cannot be negative') }
+		clauses << 'coalesce(category_id, 0) = CAST(? AS INTEGER)'
+		params << id.str()
+	}
+	now := if filter.now > 0 { filter.now } else { time.now().unix() }
+	start := if filter.day_start > 0 { filter.day_start } else { now - now % 86400 }
+	end := if filter.day_end > start { filter.day_end } else { start + 86400 }
+	match filter.view {
+		.inbox { clauses << 'category_id IS NULL AND status != 2' }
+		.today {
+			clauses << 'due_at >= CAST(? AS INTEGER) AND due_at < CAST(? AS INTEGER) AND status != 2'
+			params << start.str()
+			params << end.str()
+		}
+		.upcoming {
+			clauses << 'due_at >= CAST(? AS INTEGER) AND status != 2'
+			params << end.str()
+		}
+		.overdue {
+			clauses << 'due_at > 0 AND due_at < CAST(? AS INTEGER) AND status != 2'
+			params << now.str()
+		}
+		.anytime { clauses << 'due_at = 0 AND status != 2' }
+		.completed { clauses << 'status = 2' }
+		else {}
+	}
 	if id := filter.project_id {
 		if id < 0 { return error('project ID cannot be negative') }
 		clauses << 'coalesce(project_id, 0) = CAST(? AS INTEGER)'
@@ -27,7 +62,7 @@ pub fn (s &Store) tasks(filter TaskFilter) ![]Task {
 	}
 	if filter.query != '' {
 		// instr deliberately treats %, _ and quotes as literal characters.
-		clauses << '(instr(lower(title), lower(?)) > 0 OR instr(lower(description), lower(?)) > 0)'
+		clauses << '(instr(lower(title), lower(?)) > 0 OR instr(lower(notes), lower(?)) > 0)'
 		params << filter.query
 		params << filter.query
 	}
@@ -41,7 +76,13 @@ pub fn (s &Store) tasks(filter TaskFilter) ![]Task {
 	}
 	params << filter.limit.str()
 	params << filter.offset.str()
-	rows := s.db.exec_param_many('SELECT tasks.* FROM tasks WHERE ' + clauses.join(' AND ') + ' ORDER BY id LIMIT ? OFFSET ?', params)!
+	order := match filter.sort {
+		.manual { 'manual_order, id' }
+		.priority { 'priority, (due_at = 0), due_at, id' }
+		.due_date { '(due_at = 0), due_at, priority, id' }
+		.title { 'title COLLATE NOCASE, id' }
+	}
+	rows := s.db.exec_param_many('SELECT tasks.* FROM tasks WHERE ' + clauses.join(' AND ') + ' ORDER BY ' + order + ' LIMIT ? OFFSET ?', params)!
 	return rows.map(task_from_row(it))
 }
 

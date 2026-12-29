@@ -24,7 +24,8 @@ note.md
 
 # Build and editor output
 /bin/
-/todos/*_test
+/src/**/*_test
+/src/*_test
 /examples/core_demo
 /.local/
 *.exe
@@ -32,6 +33,8 @@ note.md
 *.so
 *.dylib
 *.log
+__pycache__/
+*.pyc
 .DS_Store
 .idea/
 .vscode/

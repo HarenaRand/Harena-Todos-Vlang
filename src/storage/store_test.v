@@ -1,5 +1,6 @@
-module todos
+module storage
 
+import src.domain
 import os
 import rand
 import db.sqlite
@@ -9,7 +10,7 @@ fn test_task_crud_and_completion() ! {
 	defer { s.close() or {} }
 	project := s.create_project(' Work ', 'Professional tasks')!
 	assert project.name == 'Work'
-	task := s.create_task(title: ' Ship core ', project_id: project.id, priority: .high)!
+	task := s.create_task(title: ' Ship core ', project_id: project.id, priority: .p2)!
 	assert task.title == 'Ship core'
 	assert task.created_at > 0
 	assert task.completed_at == 0
@@ -66,7 +67,7 @@ fn test_filters_tags_and_literal_queries() ! {
 	mut s := open(':memory:')!
 	defer { s.close() or {} }
 	p := s.create_project('P', '')!
-	a := s.create_task(title: "100% O'Brien", project_id: p.id, priority: .urgent, due_at: 100)!
+	a := s.create_task(title: "100% O'Brien", project_id: p.id, priority: .p1, due_at: 100)!
 	s.create_task(title: 'Other', status: .done, due_at: 100)!
 	s.create_task(title: 'Future', due_at: 500)!
 	s.add_tag(a.id, ' Work ')!
@@ -75,9 +76,9 @@ fn test_filters_tags_and_literal_queries() ! {
 	assert s.tasks(query: "O'Brien")!.len == 1
 	assert s.tasks(query: '%')!.len == 1
 	assert s.tasks(query: "' OR 1=1 --")!.len == 0
-	assert s.tasks(project_id: p.id, priority: Priority.urgent, tag: 'WORK')![0].id == a.id
+	assert s.tasks(project_id: p.id, priority: domain.Priority.p1, tag: 'WORK')![0].id == a.id
 	assert s.tasks(project_id: i64(0))!.len == 2
-	assert s.tasks(status: Status.done)!.len == 1
+	assert s.tasks(status: domain.Status.done)!.len == 1
 	assert s.tasks(overdue_at: 200)!.len == 1
 	assert s.tasks(limit: 1, offset: 1)![0].title == 'Other'
 	s.remove_tag(a.id, 'WORK')!
@@ -145,7 +146,7 @@ fn test_persistence_migration_and_multiple_connections() ! {
 	defer { second.close() or {} }
 	assert second.task(task.id)!.title == 'Saved'
 	assert second.tags(task.id)! == ['saved']
-	assert second.db.q_int('PRAGMA user_version')! == 1
+	assert second.db.q_int('PRAGMA user_version')! == 2
 	mut third := open(path)!
 	defer { third.close() or {} }
 	third.update_task(task.id, title: 'Changed', project_id: project.id)!
